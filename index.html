@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>詐欺クイズ ― 逃げられるか？</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap');
+
+  :root{
+    --void:#050202;
+    --void2:#0d0505;
+    --blood:#7a0d0d;
+    --blood-bright:#c81212;
+    --blood-glow:#ff1f2e;
+    --ash:#8a7a7a;
+    --bone:#e9e0d8;
+    --line:#2a0e0e;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  html,body{
+    background:var(--void);
+    color:var(--bone);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  body{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:0 0 80px;
+  }
+
+  /* --- 背景演出 --- */
+  .noise{
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(122,13,13,.25), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(122,13,13,.2), transparent 45%),
+      radial-gradient(circle at 50% 100%, rgba(200,18,18,.15), transparent 50%);
+    animation: pulseBg 6s ease-in-out infinite;
+  }
+  @keyframes pulseBg{
+    0%,100%{opacity:.7;}
+    50%{opacity:1;}
+  }
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:1;
+    box-shadow: inset 0 0 18vw 4vw #000000;
+  }
+  .scan{
+    position:fixed; inset:0; pointer-events:none; z-index:2; opacity:.05;
+    background:repeating-linear-gradient(0deg, #fff 0px, transparent 1px, transparent 3px);
+  }
+
+  .stage{
+    position:relative; z-index:3;
+    width:100%; max-width:720px;
+    padding: 56px 24px 0;
+  }
+
+  /* --- ヘッダー --- */
+  header{
+    text-align:center;
+    margin-bottom:36px;
+  }
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.35em;
+    color:var(--blood-bright);
+    margin-bottom:14px;
+  }
+  h1{
+    font-family:'Shippori Mincho', serif;
+    font-weight:800;
+    font-size:clamp(30px,7vw,52px);
+    line-height:1.25;
+    letter-spacing:.04em;
+    color:var(--bone);
+    text-shadow:
+      0 0 12px rgba(255,31,46,.55),
+      0 0 40px rgba(122,13,13,.5);
+    animation: flicker 5.5s infinite;
+  }
+  h1 span{ color:var(--blood-glow); }
+  @keyframes flicker{
+    0%,3%,5%,7%,100%{ opacity:1; }
+    4%{ opacity:.55; }
+    6%{ opacity:.85; }
+  }
+  .sub{
+    margin-top:16px;
+    font-size:14px;
+    line-height:1.9;
+    color:var(--ash);
+  }
+
+  /* --- スタート画面 --- */
+  #screen-start{ text-align:center; }
+  .topics{
+    margin:32px 0 40px;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:10px;
+    text-align:left;
+  }
+  .topic-chip{
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(122,13,13,.08), transparent);
+    padding:10px 12px;
+    font-size:12px;
+    color:var(--ash);
+    line-height:1.5;
+  }
+  @media (max-width:560px){
+    .topics{ grid-template-columns:repeat(2,1fr); }
+  }
+
+  button.primary{
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    font-weight:900;
+    font-size:16px;
+    letter-spacing:.08em;
+    color:var(--bone);
+    background:linear-gradient(180deg, var(--blood-bright), var(--blood) 90%);
+    border:1px solid #ff5a5a;
+    padding:16px 40px;
+    cursor:pointer;
+    position:relative;
+    box-shadow:0 0 0 rgba(255,31,46,.0);
+    transition:box-shadow .25s ease, transform .15s ease;
+  }
+  button.primary:hover{
+    box-shadow:0 0 24px rgba(255,31,46,.65);
+    transform:translateY(-1px);
+  }
+  button.primary:active{ transform:translateY(1px); }
+
+  /* --- クイズ画面 --- */
+  #screen-quiz{ display:none; }
+  .progress-row{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:12px; color:var(--ash); letter-spacing:.12em;
+    margin-bottom:14px;
+  }
+  .progress-bar{
+    width:100%; height:4px; background:#1a0808; margin-bottom:34px;
+    position:relative; overflow:hidden;
+  }
+  .progress-fill{
+    height:100%; width:0%;
+    background:linear-gradient(90deg, var(--blood), var(--blood-glow));
+    box-shadow:0 0 10px var(--blood-glow);
+    transition:width .4s ease;
+  }
+
+  .q-tag{
+    font-size:12px; color:var(--blood-bright); letter-spacing:.2em; margin-bottom:10px;
+  }
+  .q-text{
+    font-family:'Shippori Mincho', serif;
+    font-size:clamp(19px,4.4vw,25px);
+    line-height:1.7;
+    margin-bottom:28px;
+    color:var(--bone);
+  }
+
+  .choices{ display:flex; flex-direction:column; gap:12px; }
+  .choice{
+    text-align:left;
+    background:var(--void2);
+    border:1px solid var(--line);
+    color:var(--bone);
+    padding:16px 18px;
+    font-size:14.5px;
+    line-height:1.6;
+    cursor:pointer;
+    position:relative;
+    transition:border-color .2s ease, background .2s ease, transform .1s ease;
+  }
+  .choice:hover{
+    border-color:var(--blood-bright);
+    background:#170707;
+  }
+  .choice:active{ transform:scale(.995); }
+  .choice.correct{
+    border-color:#3ea45c;
+    background:rgba(62,164,92,.12);
+    color:#c9f2d3;
+  }
+  .choice.wrong{
+    border-color:var(--blood-glow);
+    background:rgba(255,31,46,.14);
+    color:#ffd7d7;
+    animation: shake .35s ease;
+  }
+  .choice.disabled{ pointer-events:none; opacity:.55; }
+  .choice.disabled.correct, .choice.disabled.wrong{ opacity:1; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-6px); }
+    40%{ transform:translateX(5px); }
+    60%{ transform:translateX(-4px); }
+    80%{ transform:translateX(3px); }
+  }
+
+  .feedback{
+    margin-top:18px;
+    font-size:13px;
+    line-height:1.8;
+    color:var(--ash);
+    border-left:2px solid var(--blood);
+    padding-left:12px;
+    display:none;
+  }
+  .feedback.show{ display:block; }
+
+  .next-row{ margin-top:28px; text-align:right; display:none; }
+  .next-row.show{ display:block; }
+  button.next{
+    background:none;
+    border:1px solid var(--blood-bright);
+    color:var(--bone);
+    font-size:13px;
+    letter-spacing:.1em;
+    padding:11px 24px;
+    cursor:pointer;
+    transition:background .2s ease;
+  }
+  button.next:hover{ background:rgba(255,31,46,.15); }
+
+  /* --- 結果画面 --- */
+  #screen-result{ display:none; text-align:center; }
+  .result-label{
+    font-size:12px; letter-spacing:.3em; color:var(--ash); margin-bottom:18px;
+  }
+  .result-percent{
+    font-family:'Shippori Mincho', serif;
+    font-weight:800;
+    font-size:clamp(58px,16vw,110px);
+    line-height:1;
+    color:var(--bone);
+    text-shadow:0 0 30px rgba(255,31,46,.7);
+  }
+  .result-percent span{ font-size:.4em; color:var(--ash); margin-left:6px;}
+  .result-title{
+    font-family:'Shippori Mincho', serif;
+    font-weight:800;
+    font-size:clamp(24px,6vw,38px);
+    margin:22px 0 18px;
+    color:var(--blood-glow);
+    text-shadow:0 0 18px rgba(255,31,46,.6);
+    animation: flicker 4s infinite;
+  }
+  .result-msg{
+    font-size:14.5px;
+    line-height:2.05;
+    color:#cbb9b9;
+    max-width:560px;
+    margin:0 auto 30px;
+    white-space:pre-line;
+  }
+  .result-list{
+    text-align:left;
+    margin:0 auto 34px;
+    max-width:560px;
+    border-top:1px solid var(--line);
+  }
+  .result-item{
+    border-bottom:1px solid var(--line);
+    padding:12px 4px;
+    font-size:13px;
+    display:flex;
+    gap:10px;
+    color:var(--ash);
+  }
+  .result-item .mark{ min-width:18px; }
+  .result-item.ok .mark{ color:#3ea45c; }
+  .result-item.ng .mark{ color:var(--blood-glow); }
+
+  .retry-row{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  button.ghost{
+    background:none; border:1px solid var(--line); color:var(--ash);
+    font-size:13px; letter-spacing:.08em; padding:12px 26px; cursor:pointer;
+    transition:border-color .2s ease, color .2s ease;
+  }
+  button.ghost:hover{ border-color:var(--blood-bright); color:var(--bone); }
+
+  footer{
+    position:relative; z-index:3;
+    margin-top:60px;
+    font-size:13px;
+    color:#b8a8a8;
+    text-align:center;
+    max-width:560px;
+    line-height:1.8;
+    padding:0 24px;
+  }
+
+  .fadein{ animation: fadeIn .5s ease; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+</style>
+</head>
+<body>
+
+<div class="noise"></div>
+<div class="vignette"></div>
+<div class="scan"></div>
+
+<div class="stage">
+
+  <header>
+    <div class="eyebrow">SCAM SURVIVAL TEST</div>
+    <h1>あなたは、<span>闇</span>から<br>逃げ切れるか。</h1>
+    <p class="sub">全9問。ネットに潜む詐欺・トラブルへの対応力を試す。<br>選択を誤るたび、何かがあなたに近づいてくる――。</p>
+  </header>
+
+  <!-- START -->
+  <section id="screen-start">
+    <div class="topics">
+      <div class="topic-chip">偽ショッピングサイト</div>
+      <div class="topic-chip">SNSの乗っ取り</div>
+      <div class="topic-chip">投資詐欺</div>
+      <div class="topic-chip">セクストーション</div>
+      <div class="topic-chip">チケット詐欺</div>
+      <div class="topic-chip">誹謗中傷</div>
+      <div class="topic-chip">アカウント売買トラブル</div>
+      <div class="topic-chip">画像拡散被害</div>
+      <div class="topic-chip">フィッシングメール</div>
+    </div>
+    <button class="primary" onclick="startQuiz()">診断を始める ―</button>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="screen-quiz">
+    <div class="progress-row">
+      <span id="progress-text">Q1 / 9</span>
+      <span id="score-text">正解 0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <div class="q-tag" id="q-tag">CASE 01 ― 偽ショッピングサイト</div>
+    <div class="q-text" id="q-text"></div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="next-row" id="next-row">
+      <button class="next" onclick="nextQuestion()" id="next-btn">次の事件へ ―</button>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="screen-result">
+    <div class="result-label">RESULT</div>
+    <div class="result-percent" id="result-percent">0<span>%</span></div>
+    <div class="result-title" id="result-title"></div>
+    <div class="result-msg" id="result-msg"></div>
+    <div class="result-list" id="result-list"></div>
+    <div class="retry-row">
+      <button class="primary" onclick="startQuiz()">もう一度診断する</button>
+      <button class="ghost" onclick="resetToStart()">最初の画面へ</button>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  本サイトはネット詐欺への注意喚起を目的としたフィクション演出のクイズです。<br>
+  実際に被害に遭った・遭いそうな場合は、警察相談専用電話「#9110」や、消費者ホットライン「188」、<br>
+  性被害に関する相談は「#8891」（ワンストップ支援センター）や「#8103」（警察の性犯罪相談）へ、一人で抱え込まず相談してください。
+</footer>
+
+<script>
+const QUESTIONS = [
+  {
+    tag: "CASE 01 ― 偽ショッピングサイト",
+    q: "SNS広告で、人気ブランド品が定価の1割以下で売られている通販サイトを見つけた。あなたの取るべき行動は？",
+    choices: [
+      { t: "在庫が無くなる前に、急いでクレジットカード情報を入力して購入する", correct:false },
+      { t: "運営者情報・会社概要・口コミの有無を確認し、不審なら購入しない", correct:true },
+      { t: "友達に紹介して、みんなで一緒に買えば安心なので購入する", correct:false }
+    ],
+    fb: {
+      correct: "極端な安さ・会社概要の不備・不自然な日本語は偽サイトの典型的な特徴。購入前に必ず確認を。",
+      wrong: "「安さ」は罠の入口。焦って個人情報やカード情報を入力すると、闇に呑まれる。"
+    }
+  },
+  {
+    tag: "CASE 02 ― SNSアカウント乗っ取り",
+    q: "友人のSNSアカウントから「今すぐこのリンクで本人確認して」というDMが届いた。実はアカウントが乗っ取られていたとしたら？",
+    choices: [
+      { t: "リンクは開かず、電話やLINEなど別の手段で本人に直接確認する", correct:true },
+      { t: "友人からのメッセージなので信じてすぐリンクを開き、ログイン情報を入力する", correct:false },
+      { t: "内容を信じて、指示された通りにお金を送る", correct:false }
+    ],
+    fb: {
+      correct: "乗っ取りアカウントは「本人らしさ」を装って攻撃してくる。連絡手段を変えて確認するのが鉄則。",
+      wrong: "見慣れたアイコンと名前に安心した瞬間、乗っ取り犯はあなたのアカウントも奪おうとしている。"
+    }
+  },
+  {
+    tag: "CASE 03 ― 投資詐欺",
+    q: "SNSで知り合った相手から「絶対に儲かる」「元本保証」という投資話を持ちかけられた。正しい判断は？",
+    choices: [
+      { t: "絶対儲かるという話ほど信用できるので、まず大金を振り込む", correct:false },
+      { t: "「絶対」「元本保証」を強調する投資話には強い疑いを持ち、契約・送金しない", correct:true },
+      { t: "少額から始めれば安全だと思い、とりあえず始めてみる", correct:false }
+    ],
+    fb: {
+      correct: "金融商品に「絶対」はない。それを謳う時点で、詐欺の可能性を第一に疑うべき。",
+      wrong: "少額でも、その口座は一度開けば戻ってこない扉。儲け話の甘い声に、足首を掴まれている。"
+    }
+  },
+  {
+    tag: "CASE 04 ― セクストーション",
+    q: "SNSで知り合った相手とのビデオ通話中に親密な画像を撮られ、拡散すると脅されている。最も適切な行動は？",
+    choices: [
+      { t: "恥ずかしいので誰にも言わず、そのまま様子を見る", correct:false },
+      { t: "一人で抱え込まず、警察相談窓口（#9110）など公的な窓口にすぐ相談する", correct:true },
+      { t: "要求された通りにお金を払って、穏便に済ませようとする", correct:false }
+    ],
+    fb: {
+      correct: "支払っても要求はエスカレートするだけ。一人で抱え込まず、専門窓口に相談することが最短の脱出路。",
+      wrong: "沈黙は相手に力を与えるだけ。声を上げなければ、闇はあなたの周りでどんどん濃くなっていく。"
+    }
+  },
+  {
+    tag: "CASE 05 ― チケット詐欺",
+    q: "SNSで「定価より安く譲ります」という人気公演のチケット出品を見つけた。安全な対応は？",
+    choices: [
+      { t: "公式リセールサービスなど、信頼できる手段以外は利用しない", correct:true },
+      { t: "急いで個人間で連絡を取り、先に代金を振り込む", correct:false },
+      { t: "アカウントが古ければ信用できると判断し、そのまま取引する", correct:false }
+    ],
+    fb: {
+      correct: "個人間・非公式のチケット売買は、支払っても届かないリスクが非常に高い。公式手段を使うこと。",
+      wrong: "「先払い」の一歩を踏み出した瞬間、あなたの手からお金だけが闇に消えていく。"
+    }
+  },
+  {
+    tag: "CASE 06 ― SNS・ゲーム内の誹謗中傷",
+    q: "オンラインゲームやSNSで、特定の相手から心無い誹謗中傷を受け続けている。適切な対応は？",
+    choices: [
+      { t: "同じように言い返し、相手を攻撃し返す", correct:false },
+      { t: "証拠（スクリーンショット等）を保存し、運営やプラットフォームに通報する", correct:true },
+      { t: "我慢してやり過ごすしかないと諦める", correct:false }
+    ],
+    fb: {
+      correct: "証拠を残して通報・相談することが、被害を止め、悪質な場合は法的措置にもつながる第一歩。",
+      wrong: "反撃も沈黙も、相手を喜ばせるだけ。証拠を残さず消えた言葉は、二度と裁けない。"
+    }
+  },
+  {
+    tag: "CASE 07 ― ゲームアカウント売買トラブル",
+    q: "非公式のアカウント売買サイトで、レアアイテムが揃ったゲームアカウントの購入を検討している。何に注意すべき？",
+    choices: [
+      { t: "規約違反による垢BANや詐欺のリスクが高いため、そもそも利用しない", correct:true },
+      { t: "相場より安ければお得なので、すぐに購入を決める", correct:false },
+      { t: "出品者の評価が高ければ安全なので、深く考えずに取引する", correct:false }
+    ],
+    fb: {
+      correct: "アカウント売買の多くはゲーム運営の規約違反。支払った直後にBANされる被害も後を絶たない。",
+      wrong: "その「評価」は、あなたと同じように騙された誰かの最後の記録かもしれない。"
+    }
+  },
+  {
+    tag: "CASE 08 ― グループチャットでの画像拡散",
+    q: "参加しているグループチャットで、誰かの卑猥な画像が無断で拡散されているのを見つけた。取るべき行動は？",
+    choices: [
+      { t: "面白半分で、他のグループにも転送する", correct:false },
+      { t: "画像は保存も転送もせず、投稿日時や相手のアカウント名を控えて、信頼できる大人・警察に相談する", correct:true },
+      { t: "自分には関係ないので、見なかったことにする", correct:false }
+    ],
+    fb: {
+      correct: "画像を保存・転送する行為自体が加害になりうる。拡散を止め、相談窓口につなぐことが被害者を守る。",
+      wrong: "指先ひとつの「転送」が、誰かの人生に一生消えない傷を刻む。その手はもう清潔ではない。"
+    }
+  },
+  {
+    tag: "CASE 09 ― フィッシングメール",
+    q: "「アカウントがロックされました。今すぐこちらから確認を」という銀行を名乗るメールが届いた。正しい対処は？",
+    choices: [
+      { t: "メール内のリンクをクリックして、ID・パスワードを入力する", correct:false },
+      { t: "メール内のリンクは開かず、公式サイトやアプリから直接ログインして確認する", correct:true },
+      { t: "焦ってすぐに、記載の電話番号に暗証番号を伝える", correct:false }
+    ],
+    fb: {
+      correct: "「今すぐ」「ロック」といった焦らせる文言はフィッシングの常套手段。必ず公式ルートで確認を。",
+      wrong: "焦りにつけこまれた瞬間、鍵はあなたの手から闇の中へと渡ってしまった。"
+    }
+  }
+];
+
+let current = 0;
+let score = 0;
+let answers = []; // {correct: bool}
+
+function startQuiz(){
+  current = 0; score = 0; answers = [];
+  document.getElementById('screen-start').style.display = 'none';
+  document.getElementById('screen-result').style.display = 'none';
+  document.getElementById('screen-quiz').style.display = 'block';
+  renderQuestion();
+}
+
+function resetToStart(){
+  document.getElementById('screen-result').style.display = 'none';
+  document.getElementById('screen-quiz').style.display = 'none';
+  document.getElementById('screen-start').style.display = 'block';
+}
+
+function renderQuestion(){
+  const data = QUESTIONS[current];
+  document.getElementById('progress-text').textContent = `Q${current+1} / ${QUESTIONS.length}`;
+  document.getElementById('score-text').textContent = `正解 ${score}`;
+  document.getElementById('progress-fill').style.width = `${(current/QUESTIONS.length)*100}%`;
+  document.getElementById('q-tag').textContent = data.tag;
+  document.getElementById('q-text').textContent = data.q;
+
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  data.choices.forEach((c, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice fadein';
+    btn.textContent = c.t;
+    btn.onclick = () => selectChoice(idx);
+    choicesEl.appendChild(btn);
+  });
+
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('next-row').className = 'next-row';
+  document.getElementById('next-btn').textContent = (current === QUESTIONS.length-1) ? '結果を見る ―' : '次の事件へ ―';
+}
+
+function selectChoice(idx){
+  if(answers.length > current) return; // 回答済みなら二重に加点しない
+  const data = QUESTIONS[current];
+  const btns = document.querySelectorAll('#choices .choice');
+  const chosen = data.choices[idx];
+
+  btns.forEach((b, i) => {
+    b.classList.add('disabled');
+    b.disabled = true;
+    if(data.choices[i].correct){ b.classList.add('correct'); }
+  });
+  if(!chosen.correct){ btns[idx].classList.add('wrong'); }
+
+  const isCorrect = chosen.correct;
+  if(isCorrect) score++;
+  answers.push({ tag: data.tag, correct: isCorrect });
+
+  const fb = document.getElementById('feedback');
+  fb.textContent = isCorrect ? data.fb.correct : data.fb.wrong;
+  fb.classList.add('show');
+
+  document.getElementById('score-text').textContent = `正解 ${score}`;
+  document.getElementById('next-row').classList.add('show');
+}
+
+function nextQuestion(){
+  current++;
+  if(current >= QUESTIONS.length){
+    showResult();
+  } else {
+    renderQuestion();
+  }
+}
+
+function showResult(){
+  document.getElementById('progress-fill').style.width = '100%';
+  document.getElementById('screen-quiz').style.display = 'none';
+  const resultEl = document.getElementById('screen-result');
+  resultEl.style.display = 'block';
+
+  const percent = Math.round((score / QUESTIONS.length) * 100);
+  document.getElementById('result-percent').innerHTML = `${percent}<span>%</span>`;
+
+  let title, msg;
+  if(percent === 100){
+    title = '生還 ― 闇はお前を諦めた';
+    msg = `9件すべての罠を見抜いた。\n背後で蠢いていた気配が、静かに消えていく。\n\nだが油断するな。詐欺の手口は姿を変えて、\nまた次のドアをノックしてくる。`;
+  } else if(percent >= 70){
+    title = 'かろうじて、逃げ切った';
+    msg = `いくつかの罠には気づけなかった。\n今回は運よく、闇の手はあなたに届かなかっただけだ。\n\n次に同じ場面が来たとき、\nあなたはまだ、正しく選べるだろうか。`;
+  } else if(percent >= 40){
+    title = '片足は、もう掴まれている';
+    msg = `半分近くの罠に、まんまと足を踏み入れた。\n画面の向こうで、何かがあなたの情報を\nゆっくりと数えている。\n\n今すぐ、正しい対処法を覚え直したほうがいい。`;
+  } else {
+    title = 'あなたは、もう詐欺に遭っている';
+    msg = `ほとんどの罠を見抜けなかった。\nこれはテストではなく、警告だ。\n\n今この瞬間も、あなたのスマホの中で\n何かが静かに動き出しているかもしれない。\n\n不安な心当たりがあるなら、今すぐ #9110（警察相談）や\n188（消費者ホットライン）に連絡してほしい。`;
+  }
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-msg').textContent = msg;
+
+  const listEl = document.getElementById('result-list');
+  listEl.innerHTML = '';
+  answers.forEach(a => {
+    const row = document.createElement('div');
+    row.className = 'result-item ' + (a.correct ? 'ok' : 'ng');
+    row.innerHTML = `<span class="mark">${a.correct ? '○' : '×'}</span><span>${a.tag.split('―')[1] ? a.tag.split('―')[1].trim() : a.tag}</span>`;
+    listEl.appendChild(row);
+  });
+}
+</script>
+
+</body>
+</html>
